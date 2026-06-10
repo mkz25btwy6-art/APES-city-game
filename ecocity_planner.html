@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoCity Planner — APES Urbanization Game</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f0;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  #game {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .city-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .city-title {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1a1a1a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .city-subtitle {
+    font-size: 14px;
+    color: #666;
+    margin-top: 4px;
+  }
+  #section-counter {
+    font-size: 13px;
+    color: #666;
+    padding: 6px 12px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+  .stat-card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: .75rem 1rem;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .stat-value {
+    font-size: 19px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+  .stat-value.good { color: #1D9E75; }
+  .stat-value.warn { color: #BA7517; }
+  .stat-value.bad  { color: #A32D2D; }
+  .city-viz {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 1.25rem;
+  }
+  .city-tile {
+    height: 56px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    border: 1px solid #e5e5e5;
+    background: #f0f0ec;
+    transition: all .4s;
+  }
+  .city-tile.active {
+    background: #fff;
+    border-color: #ccc;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .progress-wrap { margin-bottom: 1.25rem; }
+  .progress-label {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .progress-bar-bg {
+    height: 6px;
+    background: #e5e5e5;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: #378ADD;
+    border-radius: 3px;
+    transition: width .4s ease;
+  }
+  .section-card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 14px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 6px rgba(0,0,0,.04);
+  }
+  .section-num {
+    font-size: 11px;
+    font-weight: 600;
+    color: #185FA5;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    margin-bottom: 8px;
+  }
+  .section-context {
+    font-size: 14px;
+    color: #555;
+    line-height: 1.65;
+    margin-bottom: 1.25rem;
+    padding: .85rem 1rem;
+    background: #f0f6ff;
+    border-radius: 8px;
+    border-left: 3px solid #378ADD;
+  }
+  .question-text {
+    font-size: 16px;
+    color: #1a1a1a;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+  }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choice {
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: .85rem 1rem;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    background: #fff;
+    display: flex;
+    gap: 10px;
+  }
+  .choice:hover { background: #f7f7f7; border-color: #bbb; }
+  .choice.selected { border-color: #378ADD; background: #eef5fd; }
+  .choice.correct  { border-color: #1D9E75; background: #eafaf3; }
+  .choice.incorrect { border-color: #A32D2D; background: #fdf0f0; }
+  .choice-letter {
+    font-weight: 700;
+    font-size: 13px;
+    color: #999;
+    min-width: 20px;
+    padding-top: 1px;
+  }
+  .choice.selected .choice-letter { color: #185FA5; }
+  .choice.correct .choice-letter  { color: #0F6E56; }
+  .choice.incorrect .choice-letter { color: #791F1F; }
+  .choice-body { flex: 1; }
+  .choice-text { font-size: 14.5px; color: #1a1a1a; line-height: 1.4; }
+  .choice-why  { font-size: 12.5px; color: #888; margin-top: 4px; line-height: 1.4; }
+  .feedback {
+    margin-top: 1rem;
+    padding: .9rem 1rem;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.65;
+    display: none;
+  }
+  .feedback.show   { display: block; }
+  .feedback.correct   { background: #eafaf3; color: #085041; border: 1px solid #5DCAA5; }
+  .feedback.incorrect { background: #fdf0f0; color: #501313; border: 1px solid #E24B4A; }
+  .confirm-btn {
+    margin-top: 1rem;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #fff;
+    color: #1a1a1a;
+    transition: background .15s;
+  }
+  .confirm-btn:hover:not(:disabled) { background: #f0f0f0; }
+  .confirm-btn:disabled { opacity: .4; cursor: default; }
+  .confirm-btn.next-btn {
+    background: #185FA5;
+    color: #fff;
+    border-color: #185FA5;
+  }
+  .confirm-btn.next-btn:hover { background: #1251891; }
+  .result-screen { text-align: center; padding: 1.5rem 1rem; }
+  .result-emoji  { font-size: 52px; margin-bottom: .5rem; }
+  .result-grade  { font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: .25rem; }
+  .result-score  { font-size: 52px; font-weight: 700; color: #1D9E75; margin: .75rem 0; }
+  .result-desc   { font-size: 15px; color: #666; margin-bottom: 1.5rem; }
+  .result-impact {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 1.5rem 0;
+    text-align: left;
+  }
+  .impact-item {
+    background: #f7f7f5;
+    border-radius: 10px;
+    padding: .85rem 1rem;
+    border: 1px solid #e5e5e5;
+  }
+  .impact-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .impact-val   { font-size: 17px; font-weight: 600; color: #1a1a1a; }
+  .restart-btn {
+    padding: 12px 32px;
+    font-size: 15px;
+    font-weight: 500;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    cursor: pointer;
+    background: #fff;
+    color: #1a1a1a;
+    transition: background .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .restart-btn:hover { background: #f0f0f0; }
+  @media (max-width: 480px) {
+    .stats-bar { grid-template-columns: 1fr 1fr 1fr; }
+    .stat-value { font-size: 15px; }
+    .city-viz   { grid-template-columns: repeat(6,1fr); gap: 4px; }
+    .city-tile  { height: 44px; font-size: 18px; }
+    .result-impact { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="city-header">
+    <div>
+      <div class="city-title">🏙️ EcoCity Planner</div>
+      <div class="city-subtitle">APES Urbanization Project — Build a sustainable city, one decision at a time.</div>
+    </div>
+    <div id="section-counter">Section 1 of 6</div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">💰 Budget</div>
+      <div class="stat-value good" id="stat-budget">$10,000,000</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🌿 Env. Score</div>
+      <div class="stat-value good" id="stat-env">100</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">👥 Livability</div>
+      <div class="stat-value good" id="stat-live">100</div>
+    </div>
+  </div>
+
+  <div class="city-viz" id="city-viz"></div>
+
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span id="progress-label">Question 1 of 18</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div id="question-area"></div>
+</div>
+
+<script>
+const sections=[
+  {
+    id:1,title:"Urban Sprawl & Land Use",icon:"🏗️",tile:"🏘️",
+    context:"Urban sprawl occurs when cities expand outward, converting forests, farmland, and wetlands into low-density suburban development. This section examines how land-use planning choices shape a city's environmental footprint, transportation demands, and long-term sustainability.",
+    questions:[
+      {
+        q:"Your city needs to grow by 50,000 residents. Which development strategy should you choose?",
+        choices:[
+          {letter:"A",text:"Spread housing across new low-density suburbs on the city outskirts",why:"Cheap upfront but consumes large amounts of land, increases car dependency, and fragments wildlife habitat.",budget:-2000000,env:-20,live:-5},
+          {letter:"B",text:"Build mixed-use, high-density infill development in existing neighborhoods",why:"More expensive to build but preserves greenspace, reduces commute distances, and supports walkability.",budget:-1200000,env:+5,live:+10,correct:true},
+          {letter:"C",text:"Offer tax incentives for businesses to relocate residents to rural areas",why:"Reduces urban density but creates new sprawl issues elsewhere and undermines the city's economic base.",budget:-500000,env:-5,live:-15},
+          {letter:"D",text:"Do nothing — let market forces decide where people settle",why:"No upfront cost, but unplanned growth leads to infrastructure strain and loss of green corridors.",budget:0,env:-15,live:-10}
+        ],
+        explanation:"✅ Infill development is the gold standard for containing urban sprawl. It reduces impervious surface expansion, cuts vehicle miles traveled, and preserves biodiversity corridors outside city limits."
+      },
+      {
+        q:"Which zoning policy best reduces urban sprawl while maintaining community character?",
+        choices:[
+          {letter:"A",text:"Single-use zoning — separate zones for homes, shops, and offices",why:"Traditional suburban model. Forces car travel between zones and spreads development widely.",budget:-300000,env:-10,live:-5},
+          {letter:"B",text:"Urban growth boundaries (UGBs) that restrict development beyond a set perimeter",why:"Legally limits sprawl and concentrates investment inside city limits, protecting rural land.",budget:-100000,env:+10,live:+8,correct:true},
+          {letter:"C",text:"No zoning restrictions — full deregulation of land use",why:"Maximum flexibility for developers but historically leads to incompatible land uses and sprawl.",budget:0,env:-18,live:-12},
+          {letter:"D",text:"Require all new developments to be single-family homes on 1-acre lots",why:"Large-lot zoning maximizes land consumption per household — a direct driver of sprawl.",budget:-400000,env:-20,live:0}
+        ],
+        explanation:"✅ Urban growth boundaries, like those used in Portland, OR, have demonstrably reduced sprawl by directing investment inward and protecting agricultural and natural lands on city fringes."
+      },
+      {
+        q:"A highway is proposed through a wetland to connect new suburbs. What do you do?",
+        choices:[
+          {letter:"A",text:"Approve the highway — faster commutes will boost economic growth",why:"Short-term gain but wetland destruction causes permanent loss of flood control, water filtration, and habitat.",budget:-3500000,env:-25,live:+5},
+          {letter:"B",text:"Redirect the highway to follow existing corridors and invest in transit instead",why:"Higher planning cost upfront, but protects ecosystem services worth far more than the road savings.",budget:-2000000,env:+5,live:+8,correct:true},
+          {letter:"C",text:"Build the highway and plant trees nearby as mitigation",why:"Token mitigation. Tree planting cannot replace the ecological function of a wetland system.",budget:-3800000,env:-18,live:+3},
+          {letter:"D",text:"Pave over the wetland and build a retention pond elsewhere",why:"Relocated ponds lack natural biodiversity and established hydrology — not an equivalent replacement.",budget:-3200000,env:-22,live:0}
+        ],
+        explanation:"✅ Wetlands provide flood control worth billions annually. Redirecting infrastructure to avoid them is almost always more cost-effective than the downstream consequences of their destruction."
+      }
+    ]
+  },
+  {
+    id:2,title:"Roof Color & Urban Heat Island",icon:"🌡️",tile:"🌡️",
+    context:"The Urban Heat Island (UHI) effect causes cities to be 2–10°F hotter than surrounding rural areas. Dark impervious surfaces absorb solar radiation and release it as heat at night. Roof color and albedo (reflectivity) are one of the most cost-effective tools for managing UHI in dense urban areas.",
+    questions:[
+      {
+        q:"Your city is designing a new commercial district. What rooftop policy should you adopt?",
+        choices:[
+          {letter:"A",text:"Mandate dark asphalt shingle roofs — the cheapest standard material",why:"Low upfront cost but absorbs 90%+ of solar radiation, significantly contributing to UHI and raising cooling costs.",budget:-500000,env:-15,live:-8},
+          {letter:"B",text:"Require white or cool roofs (albedo ≥ 0.65) on all commercial buildings",why:"Reflects 65%+ of solar radiation, reducing building cooling costs 10–30% and lowering neighborhood temperatures.",budget:-800000,env:+15,live:+10,correct:true},
+          {letter:"C",text:"Let building owners choose any roof color freely",why:"No upfront cost, but uncoordinated choices produce inconsistent outcomes with no collective cooling benefit.",budget:0,env:-5,live:-3},
+          {letter:"D",text:"Mandate green (vegetated) roofs across all commercial buildings",why:"Maximum ecological benefit but highest cost and structural load requirements — better suited for select buildings.",budget:-2500000,env:+20,live:+12}
+        ],
+        explanation:"✅ Cool roofs have a near-immediate ROI from energy savings and reduce heat-related illness risk. Cities like Los Angeles have adopted mandatory cool roof ordinances and seen measurable temperature reductions."
+      },
+      {
+        q:"Summer surface temperatures in your downtown core reach 115°F. Which intervention gives the best cost-to-benefit ratio?",
+        choices:[
+          {letter:"A",text:"Install large air conditioning units on every street corner",why:"Treats the symptom, not the cause — extremely energy intensive and actually generates more waste heat.",budget:-4000000,env:-20,live:+5},
+          {letter:"B",text:"Repave streets with reflective cool pavement and mandate light-colored rooftops",why:"Addresses both road and roof albedo simultaneously, significantly reducing absorbed solar energy city-wide.",budget:-1500000,env:+18,live:+15,correct:true},
+          {letter:"C",text:"Encourage residents to use more air conditioning inside buildings",why:"Zero infrastructure cost but increases energy demand, contributing to greenhouse gas emissions and worsening UHI.",budget:0,env:-12,live:+3},
+          {letter:"D",text:"Plant one tree per block downtown",why:"Trees help but one per block is far too sparse to measurably reduce UHI across a dense district.",budget:-200000,env:+3,live:+2}
+        ],
+        explanation:"✅ Albedo management — simultaneously addressing streets and rooftops — is the highest-leverage UHI intervention. City-wide cool surface programs can reduce peak temperatures by 1.5–2°C."
+      },
+      {
+        q:"A developer proposes a green roof pilot program on 20 city buildings. You must decide on funding.",
+        choices:[
+          {letter:"A",text:"Fully fund the entire program at any cost",why:"Green roofs provide stormwater, insulation, and habitat benefits, but blanket full funding ignores cost-effectiveness.",budget:-3000000,env:+18,live:+12},
+          {letter:"B",text:"Provide 50% subsidies and require green roofs on new large buildings only",why:"Balances public investment with mandates — targets highest-impact buildings while managing the budget wisely.",budget:-1000000,env:+14,live:+10,correct:true},
+          {letter:"C",text:"Reject the program — green roofs are too expensive and fragile",why:"Underestimates the long-term stormwater and energy value; a missed opportunity for important co-benefits.",budget:0,env:-2,live:-2},
+          {letter:"D",text:"Only fund it if developers pay 100% of costs",why:"Zero public cost but voluntary programs have low uptake — rarely achieves meaningful scale without incentives.",budget:0,env:+3,live:+2}
+        ],
+        explanation:"✅ Targeted subsidy programs with requirements on large buildings maximize public return on investment — concentrating green roof benefits where stormwater and heat loads are highest."
+      }
+    ]
+  },
+  {
+    id:3,title:"Urban Runoff & Stormwater",icon:"🌊",tile:"💧",
+    context:"Urban runoff is rainwater that flows over impervious surfaces — roads, parking lots, rooftops — picking up pollutants like oil, fertilizers, heavy metals, and bacteria before entering waterways. It is the leading source of water pollution in the U.S. How cities manage stormwater profoundly affects downstream ecosystems, flooding risk, and drinking water quality.",
+    questions:[
+      {
+        q:"Your city's storm drains dump polluted runoff directly into the local river. What is the best long-term fix?",
+        choices:[
+          {letter:"A",text:"Build a larger concrete stormwater pipe system underground",why:"Gray infrastructure increases capacity but does not treat pollutants — it just moves them faster to the river.",budget:-5000000,env:-5,live:-3},
+          {letter:"B",text:"Implement a green infrastructure network: bioswales, rain gardens, and permeable pavement",why:"Green infrastructure filters pollutants, recharges groundwater, and reduces peak flow — addressing root causes.",budget:-2500000,env:+20,live:+15,correct:true},
+          {letter:"C",text:"Issue fines to residents for overwatering lawns, reducing total runoff volume",why:"Minimal effect — lawn watering is a tiny fraction of urban runoff compared to roads and parking lots.",budget:-100000,env:+2,live:-5},
+          {letter:"D",text:"Post 'no swimming' signs at the river and close affected parks",why:"Addresses liability but does nothing to reduce pollution — environmental harm continues unabated.",budget:-50000,env:-15,live:-20}
+        ],
+        explanation:"✅ Green infrastructure reduces runoff volume by 40–80%, removes up to 90% of certain pollutants, and costs 25% less than equivalent gray infrastructure while delivering co-benefits like cooling and habitat."
+      },
+      {
+        q:"A new 500-space parking lot is planned near downtown. How should stormwater be handled?",
+        choices:[
+          {letter:"A",text:"Use standard impervious asphalt and connect to the storm drain",why:"Conventional approach — all rain becomes runoff instantly, carrying oil, tire rubber, and heavy metals to waterways.",budget:-600000,env:-18,live:-5},
+          {letter:"B",text:"Require permeable pavers, tree islands, and a bioretention pond at the lot edge",why:"Infiltrates most rainfall on-site, filters pollutants, and recharges the aquifer beneath the lot.",budget:-950000,env:+15,live:+8,correct:true},
+          {letter:"C",text:"Build the lot on stilts above a large retention pond",why:"Creative but expensive and still concentrates pollutants in one pond rather than using distributed filtration.",budget:-2200000,env:+5,live:+3},
+          {letter:"D",text:"Replace the parking lot with a park and ban all cars downtown",why:"Maximum environmental benefit but ignores realistic transportation demand and may reduce economic activity.",budget:-1000000,env:+25,live:+10}
+        ],
+        explanation:"✅ Permeable pavers combined with bioretention can manage the 'first flush' — the most pollutant-heavy initial rainfall — on-site. This is both the most cost-effective and ecologically sound approach."
+      },
+      {
+        q:"After heavy rain, your city experiences flash flooding in low-income neighborhoods. What is the equitable and effective response?",
+        choices:[
+          {letter:"A",text:"Build concrete flood walls only around the downtown business district",why:"Protects economic assets but diverts floodwater toward unprotected neighborhoods — increases inequity.",budget:-3500000,env:-5,live:-10},
+          {letter:"B",text:"Implement a city-wide stormwater fee funding green infrastructure in flood-prone areas first",why:"Distributes costs fairly, generates sustained funding, and targets investment where flooding harm is greatest.",budget:-800000,env:+18,live:+20,correct:true},
+          {letter:"C",text:"Tell residents in flood-prone areas to elevate their homes at their own expense",why:"Shifts costs onto residents least able to afford them — worsens environmental justice disparities significantly.",budget:0,env:0,live:-15},
+          {letter:"D",text:"Increase storm drain pipe diameter and double pumping station capacity",why:"Gray infrastructure handles larger events but is expensive, doesn't address pollution, and has no ecological value.",budget:-6000000,env:-3,live:+5}
+        ],
+        explanation:"✅ Stormwater utilities with equity-focused spending are a national best practice. They ensure lower-income neighborhoods — which often bear the worst flood risk — receive proportional protection and investment."
+      }
+    ]
+  },
+  {
+    id:4,title:"Transportation & Air Quality",icon:"🚌",tile:"🚇",
+    context:"Transportation is the single largest source of greenhouse gas emissions in the U.S., accounting for about 28% of total GHGs. Urban transportation choices also directly affect local air quality, public health outcomes, and the degree to which a city contributes to regional smog and particulate pollution.",
+    questions:[
+      {
+        q:"Your city's traffic congestion is worsening and air quality is declining. Which policy delivers the best environmental outcome?",
+        choices:[
+          {letter:"A",text:"Widen major highways to add more car lanes",why:"'Induced demand' — adding lanes attracts more drivers and congestion returns to prior levels within 5–10 years.",budget:-8000000,env:-20,live:-5},
+          {letter:"B",text:"Invest in Bus Rapid Transit (BRT) and protected bike lanes on major corridors",why:"High-capacity transit reduces vehicle miles traveled significantly at far lower cost per rider than highway expansion.",budget:-2500000,env:+20,live:+18,correct:true},
+          {letter:"C",text:"Require all new cars sold in the city to be electric vehicles",why:"Reduces tailpipe emissions but still relies on car-centric infrastructure — doesn't address traffic volume.",budget:-500000,env:+8,live:+3},
+          {letter:"D",text:"Build more surface parking downtown to reduce circling traffic",why:"More parking increases car trips to the area — counterproductive for both congestion and air quality.",budget:-1500000,env:-15,live:-5}
+        ],
+        explanation:"✅ Transit investment reduces vehicle miles traveled — the most direct path to lower emissions and improved air quality. BRT systems can cost 70% less than light rail while delivering comparable ridership benefits."
+      },
+      {
+        q:"A proposed logistics warehouse would bring 500 diesel truck trips per day through a residential neighborhood. What do you do?",
+        choices:[
+          {letter:"A",text:"Approve it — jobs are more important than truck traffic concerns",why:"Economic benefit exists but diesel particulates (PM2.5) cause serious respiratory harm, especially near schools.",budget:+1000000,env:-22,live:-18},
+          {letter:"B",text:"Approve it with conditions: truck route restrictions, electrification timeline, and a green buffer",why:"Balances economic need with health protection — conditions reduce direct exposure and transition away from diesel.",budget:-400000,env:+5,live:+5,correct:true},
+          {letter:"C",text:"Reject it outright — no industrial uses near residential areas ever",why:"Overprotective and economically costly. Conditional approval with real mitigation often achieves better outcomes.",budget:-200000,env:+8,live:+8},
+          {letter:"D",text:"Approve it and plant a single row of hedges as mitigation",why:"Cosmetic mitigation — hedges provide minimal protection against PM2.5 from hundreds of diesel trucks daily.",budget:+800000,env:-20,live:-15}
+        ],
+        explanation:"✅ Conditional approvals with enforceable air quality mitigation protect public health while supporting economic development. This 'conditional use' approach is standard in environmental planning practice."
+      },
+      {
+        q:"Your city wants to meet a 2035 carbon neutrality target for transportation. Which strategy is most effective?",
+        choices:[
+          {letter:"A",text:"Offset all transportation emissions by purchasing carbon credits",why:"Credits are a short-term accounting tool but do not reduce actual local emissions or improve air quality.",budget:-2000000,env:+3,live:0},
+          {letter:"B",text:"Implement congestion pricing downtown and fund transit expansion with the revenue",why:"Reduces vehicle entries, generates dedicated revenue for alternatives, and directly cuts emissions at the source.",budget:-1000000,env:+22,live:+15,correct:true},
+          {letter:"C",text:"Build a citywide network of EV charging stations only",why:"Supports EV adoption but doesn't shift mode choice — roads remain congested and total vehicle trips stay high.",budget:-2500000,env:+8,live:+5},
+          {letter:"D",text:"Mandate permanent work-from-home for all office employees",why:"Reduces commuting but isn't feasible for service workers and creates unintended social and economic consequences.",budget:0,env:+10,live:-8}
+        ],
+        explanation:"✅ Congestion pricing paired with transit reinvestment is the most effective and self-funding strategy for reducing urban vehicle emissions. Stockholm and London's programs reduced congestion 20–30%."
+      }
+    ]
+  },
+  {
+    id:5,title:"Green Infrastructure & Biodiversity",icon:"🌳",tile:"🌿",
+    context:"Urban green infrastructure — parks, street trees, urban forests, wildlife corridors, and green roofs — provides critical ecosystem services: carbon sequestration, cooling, mental health benefits, stormwater management, and biodiversity habitat. Cities are increasingly recognized as important conservation spaces, especially for pollinators and migratory birds.",
+    questions:[
+      {
+        q:"Your city has $2M to invest in urban green space. Where does it have the greatest environmental impact?",
+        choices:[
+          {letter:"A",text:"One large signature park in the wealthy downtown core",why:"High visibility but low equity — benefits concentrated geographically and socioeconomically.",budget:-2000000,env:+10,live:+8},
+          {letter:"B",text:"Distributed pocket parks, street trees, and bioswales across underserved neighborhoods",why:"Maximizes reach, addresses environmental justice, and provides cooling and stormwater co-benefits where most needed.",budget:-2000000,env:+20,live:+22,correct:true},
+          {letter:"C",text:"A large sports complex with synthetic turf",why:"Synthetic turf has higher surface temperatures than grass, no stormwater benefit, and poor habitat value.",budget:-2000000,env:-5,live:+5},
+          {letter:"D",text:"Ornamental streetscape improvements — flower planters and decorative paving",why:"Aesthetic value only — minimal environmental benefit and zero stormwater or habitat function.",budget:-2000000,env:+2,live:+5}
+        ],
+        explanation:"✅ Distributed green space in underserved areas delivers the highest combined environmental and social return. Urban tree equity studies show low-income neighborhoods have 30–40% less tree canopy than wealthy ones."
+      },
+      {
+        q:"A developer wants to remove mature urban trees for a new apartment complex. What should city code require?",
+        choices:[
+          {letter:"A",text:"No restrictions — private property owners can remove any trees",why:"Mature trees provide irreplaceable ecosystem services. A 100-year-old tree cannot be replaced with a sapling.",budget:0,env:-20,live:-10},
+          {letter:"B",text:"A tree survey, mitigation ratio (3:1 replacement), and in-lieu fees for mature trees",why:"Preserves ecosystem function through compensatory planting and funds citywide canopy expansion programs.",budget:-200000,env:+10,live:+8,correct:true},
+          {letter:"C",text:"Prohibit all development on any lot with trees larger than 6 inches diameter",why:"Overly restrictive — would effectively halt urban infill development, which is needed to reduce sprawl.",budget:-500000,env:+5,live:-8},
+          {letter:"D",text:"Allow removal but require the developer to plant one replacement tree",why:"1:1 replacement significantly understates the ecological value of mature trees — decades of ecosystem services are lost.",budget:-100000,env:-8,live:-3}
+        ],
+        explanation:"✅ Mitigation ratios and in-lieu fees create a city tree fund that grows the canopy strategically. Cities like Austin and Seattle use 3:1 or higher replacement ratios for heritage trees."
+      },
+      {
+        q:"Your city wants to support declining pollinator populations. Which urban strategy is most effective?",
+        choices:[
+          {letter:"A",text:"Build a single large botanical garden with exotic flowers",why:"Showcases plants but exotic species often provide less value to native pollinators than local wildflowers.",budget:-1500000,env:+5,live:+8},
+          {letter:"B",text:"Create a pollinator corridor of native plantings along greenways, medians, and vacant lots",why:"Continuous corridors allow pollinators to move, feed, and nest across the urban landscape — critical for population viability.",budget:-600000,env:+20,live:+12,correct:true},
+          {letter:"C",text:"Spray all city parks with non-toxic insecticides to control pest species",why:"Even 'non-toxic' broad-spectrum sprays kill beneficial insects including bees and butterflies.",budget:-300000,env:-20,live:-5},
+          {letter:"D",text:"Place artificial bee hotels on 10 city buildings",why:"Nesting habitat is helpful but without food corridors, pollinators cannot sustain populations across urban areas.",budget:-150000,env:+4,live:+3}
+        ],
+        explanation:"✅ Native plant corridors are the highest-leverage urban pollinator strategy. Studies show connected greenway plantings increase bee diversity by 50%+ compared to isolated garden patches."
+      }
+    ]
+  },
+  {
+    id:6,title:"Waste, Energy & Circular Economy",icon:"♻️",tile:"⚡",
+    context:"Cities generate enormous flows of energy, water, and materials. A circular economy approach aims to keep resources in use as long as possible — reducing extraction, minimizing waste, and closing nutrient and material loops. Urban energy systems and waste management are closely linked to climate emissions and local environmental quality.",
+    questions:[
+      {
+        q:"Your city sends 80% of its waste to a landfill. What is the most effective transition strategy?",
+        choices:[
+          {letter:"A",text:"Build a large waste-to-energy incinerator to burn all trash",why:"Reduces landfill volume but emits air pollutants, generates toxic ash, and discourages waste reduction at source.",budget:-6000000,env:-8,live:-5},
+          {letter:"B",text:"Implement mandatory composting, expanded recycling, and producer responsibility laws",why:"Addresses waste at the source, diverts organics (40% of landfill volume), and shifts costs to producers of packaging.",budget:-1200000,env:+20,live:+15,correct:true},
+          {letter:"C",text:"Increase landfill fees and do nothing else",why:"Price signal alone without alternatives doesn't effectively divert waste — just makes disposal more expensive.",budget:-200000,env:-5,live:-8},
+          {letter:"D",text:"Export all waste to rural counties in exchange for a fee",why:"Environmental justice violation — shifts the burden to rural communities without solving the underlying problem.",budget:-800000,env:-15,live:-12}
+        ],
+        explanation:"✅ Organic waste diversion through composting is the highest-impact single waste action. Food and yard waste compose 40–50% of landfill volume and produce methane — a potent greenhouse gas — as they decompose."
+      },
+      {
+        q:"The city is purchasing electricity for all municipal buildings. What is the most sustainable choice?",
+        choices:[
+          {letter:"A",text:"Continue buying from the cheapest grid source — likely coal-heavy",why:"Lowest upfront cost but highest carbon footprint and air quality impact per kilowatt-hour consumed.",budget:0,env:-20,live:-5},
+          {letter:"B",text:"Sign a renewable energy PPA + install rooftop solar on city buildings",why:"Locks in long-term price stability, directly reduces carbon emissions, and generates local renewable capacity.",budget:-1800000,env:+25,live:+10,correct:true},
+          {letter:"C",text:"Purchase renewable energy credits (RECs) only — no actual procurement change",why:"RECs are an accounting tool, not actual energy procurement — city still draws from the same carbon-heavy grid.",budget:-400000,env:+3,live:0},
+          {letter:"D",text:"Reduce city building hours to cut energy use by 25%",why:"Reduces usage but cuts public services — libraries, community centers, and offices become inaccessible.",budget:-100000,env:+8,live:-15}
+        ],
+        explanation:"✅ Renewable PPAs with on-site solar are now cost-competitive with fossil fuels in most U.S. markets. Cities that own their solar generation lock in energy costs for 20–30 years while cutting emissions to near zero."
+      },
+      {
+        q:"Your city has a vacant industrial brownfield site (contaminated former factory land). What should be done?",
+        choices:[
+          {letter:"A",text:"Leave it vacant and fenced off — too costly to clean up",why:"Brownfields leak contaminants to groundwater and soil and contribute to neighborhood blight and disinvestment.",budget:0,env:-15,live:-12},
+          {letter:"B",text:"Clean it using EPA Brownfields grants and redevelop as mixed-use with solar canopies",why:"Federal grants offset cleanup costs; redevelopment brings economic activity while preventing further contamination spread.",budget:-500000,env:+18,live:+20,correct:true},
+          {letter:"C",text:"Cap the contamination with concrete and build a parking lot",why:"Caps exposure but doesn't remediate contamination, which can still migrate — and adds more impervious surface.",budget:-800000,env:-8,live:-3},
+          {letter:"D",text:"Sell it to a private developer at full market value with no cleanup requirements",why:"Short-term revenue but passes remediation liability to the future, often resulting in continued neglect.",budget:+500000,env:-18,live:-10}
+        ],
+        explanation:"✅ Brownfield remediation with federal grant support is one of the highest-ROI environmental investments a city can make — cleaning contamination, reclaiming urban land, and avoiding new greenfield sprawl simultaneously."
+      }
+    ]
+  }
+];
+
+const ALL_QS=[];
+sections.forEach(s=>s.questions.forEach((q,qi)=>ALL_QS.push({...q,sectionId:s.id,sectionTitle:s.title,sectionContext:s.context,sectionNum:s.id,qi,tile:s.tile})));
+const TOTAL=ALL_QS.length;
+
+let state={budget:10000000,env:100,live:100,current:0,selected:null,confirmed:false,score:0,tiles:[]};
+
+function fmt$(n){return '$'+Math.abs(Math.round(n)).toLocaleString();}
+function clamp(v,mn,mx){return Math.max(mn,Math.min(mx,v));}
+
+function renderTiles(){
+  const viz=document.getElementById('city-viz');
+  const base=['🏠','🌲','🏢','🛣️','🌿','🏫','🌊','🏗️','🌳','🏪','🚦','🏘️'];
+  if(!viz.children.length){
+    for(let i=0;i<12;i++){
+      const d=document.createElement('div');
+      d.className='city-tile';
+      d.textContent=base[i]||'🏙️';
+      viz.appendChild(d);
+    }
+  }
+  const divs=viz.querySelectorAll('.city-tile');
+  state.tiles.forEach((t,i)=>{
+    if(divs[i]){divs[i].textContent=t;divs[i].className='city-tile active';}
+  });
+}
+
+function updateStats(){
+  const b=document.getElementById('stat-budget');
+  const e=document.getElementById('stat-env');
+  const l=document.getElementById('stat-live');
+  b.textContent=fmt$(state.budget);
+  b.className='stat-value'+(state.budget<2000000?' bad':state.budget<5000000?' warn':' good');
+  e.textContent=Math.round(state.env);
+  e.className='stat-value'+(state.env<50?' bad':state.env<70?' warn':' good');
+  l.textContent=Math.round(state.live);
+  l.className='stat-value'+(state.live<50?' bad':state.live<70?' warn':' good');
+}
+
+function renderQuestion(){
+  if(state.current>=TOTAL){renderResult();return;}
+  const q=ALL_QS[state.current];
+  const prog=Math.round((state.current/TOTAL)*100);
+  document.getElementById('progress-fill').style.width=prog+'%';
+  document.getElementById('progress-label').textContent='Question '+(state.current+1)+' of '+TOTAL;
+  document.getElementById('progress-pct').textContent=prog+'%';
+  document.getElementById('section-counter').textContent='Section '+q.sectionNum+' of 6 — '+q.sectionTitle;
+
+  let html='<div class="section-card">';
+  if(q.qi===0){
+    html+=`<div class="section-num">Section ${q.sectionNum}: ${q.sectionTitle}</div>`;
+    html+=`<div class="section-context">${q.sectionContext}</div>`;
+  }
+  html+=`<div class="question-text">${q.q}</div>`;
+  html+='<div class="choices" id="choices">';
+  q.choices.forEach((c,i)=>{
+    html+=`<div class="choice" data-i="${i}" onclick="selectChoice(${i})">
+      <span class="choice-letter">${c.letter}.</span>
+      <div class="choice-body">
+        <div class="choice-text">${c.text}</div>
+        <div class="choice-why">${c.why}</div>
+      </div>
+    </div>`;
+  });
+  html+='</div>';
+  html+=`<button class="confirm-btn" id="confirm-btn" onclick="confirmChoice()" disabled>Lock in Answer</button>`;
+  html+=`<div class="feedback" id="feedback"></div>`;
+  html+='</div>';
+  document.getElementById('question-area').innerHTML=html;
+  state.selected=null;state.confirmed=false;
+}
+
+function selectChoice(i){
+  if(state.confirmed)return;
+  state.selected=i;
+  document.querySelectorAll('.choice').forEach((el,idx)=>{
+    el.className='choice'+(idx===i?' selected':'');
+  });
+  document.getElementById('confirm-btn').disabled=false;
+}
+
+function confirmChoice(){
+  if(state.confirmed||state.selected===null)return;
+  state.confirmed=true;
+  const q=ALL_QS[state.current];
+  const c=q.choices[state.selected];
+  const isCorrect=!!c.correct;
+  document.querySelectorAll('.choice').forEach((el,idx)=>{
+    if(q.choices[idx].correct)el.className='choice correct';
+    else if(idx===state.selected&&!isCorrect)el.className='choice incorrect';
+    else el.className='choice';
+  });
+  state.budget=clamp(state.budget+c.budget,0,20000000);
+  state.env=clamp(state.env+c.env,0,150);
+  state.live=clamp(state.live+c.live,0,150);
+  if(isCorrect){state.score++;state.tiles.push(q.tile);}
+  updateStats();renderTiles();
+  const fb=document.getElementById('feedback');
+  fb.className='feedback show '+(isCorrect?'correct':'incorrect');
+  fb.innerHTML=(isCorrect?'<strong>✅ Great choice!</strong> ':'<strong>❌ Not the best option.</strong> ')+q.explanation;
+  const btn=document.getElementById('confirm-btn');
+  btn.textContent='Next Question →';
+  btn.className='confirm-btn next-btn';
+  btn.disabled=false;
+  btn.onclick=nextQuestion;
+}
+
+function nextQuestion(){state.current++;renderQuestion();}
+
+function renderResult(){
+  document.getElementById('section-counter').textContent='City complete!';
+  document.getElementById('progress-fill').style.width='100%';
+  document.getElementById('progress-pct').textContent='100%';
+  document.getElementById('progress-label').textContent='All 18 questions answered';
+  const pct=Math.round((state.score/TOTAL)*100);
+  let grade,desc,emoji;
+  if(pct>=85){grade='Platinum EcoCity';desc='Outstanding — your city is a model of sustainable urban planning for the world.';emoji='🏆';}
+  else if(pct>=70){grade='Gold EcoCity';desc='Strong performance — your city is well on its way to full sustainability.';emoji='🥇';}
+  else if(pct>=50){grade='Silver EcoCity';desc='Decent foundation — but several key environmental areas need stronger policies.';emoji='🥈';}
+  else{grade='City in Crisis';desc='Significant environmental challenges remain. Review your decisions and try again!';emoji='⚠️';}
+  document.getElementById('question-area').innerHTML=`
+    <div class="section-card result-screen">
+      <div class="result-emoji">${emoji}</div>
+      <div class="result-grade">${grade}</div>
+      <div class="result-score">${state.score}/${TOTAL}</div>
+      <div class="result-desc">${desc}</div>
+      <div class="result-impact">
+        <div class="impact-item"><div class="impact-label">💰 Final Budget</div><div class="impact-val">${fmt$(state.budget)}</div></div>
+        <div class="impact-item"><div class="impact-label">🌿 Environmental Score</div><div class="impact-val">${Math.round(state.env)}/150</div></div>
+        <div class="impact-item"><div class="impact-label">👥 Livability Score</div><div class="impact-val">${Math.round(state.live)}/150</div></div>
+        <div class="impact-item"><div class="impact-label">✅ Correct Choices</div><div class="impact-val">${state.score} of ${TOTAL}</div></div>
+      </div>
+      <button class="restart-btn" onclick="restartGame()">🔄 Play Again</button>
+    </div>`;
+}
+
+function restartGame(){
+  state={budget:10000000,env:100,live:100,current:0,selected:null,confirmed:false,score:0,tiles:[]};
+  document.getElementById('city-viz').innerHTML='';
+  renderTiles();updateStats();renderQuestion();
+}
+
+renderTiles();updateStats();renderQuestion();
+</script>
+</body>
+</html>
